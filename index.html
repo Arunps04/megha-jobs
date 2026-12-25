@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dialysis Job Scan</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: one reading column; a sticky filter bar; one section per city, rows read like a terminal job list. */
+:root {
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --fg: #16212a;
+  --muted: #5b6a75;
+  --line: #dce3e7;
+  --accent: #0c6b73;
+  --accent-soft: #e0eff0;
+  --warn: #8a5a00;
+  --warn-soft: #f7ecd6;
+  --ok: #2c6e2f;
+  --ok-soft: #e3f0e1;
+  --font-display: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1518; --surface: #162026; --fg: #e2e9ec; --muted: #93a3ad; --line: #26343c;
+    --accent: #5bb8c1; --accent-soft: #173238; --warn: #e3b55e; --warn-soft: #33281a; --ok: #8fcf8f; --ok-soft: #1c2f1d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1518; --surface: #162026; --fg: #e2e9ec; --muted: #93a3ad; --line: #26343c;
+  --accent: #5bb8c1; --accent-soft: #173238; --warn: #e3b55e; --warn-soft: #33281a; --ok: #8fcf8f; --ok-soft: #1c2f1d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 32px 56px; }
+header { display: grid; gap: 8px; margin-bottom: 20px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); letter-spacing: 0.02em; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.lede { color: var(--muted); margin: 0; max-width: 62ch; }
+.next { font-family: var(--font-mono); font-size: 13px; margin: 4px 0 0; }
+.next code { background: var(--accent-soft); color: var(--accent); padding: 2px 6px; border-radius: 4px; }
+
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  display: grid; gap: 10px; padding-block: 12px; border-bottom: 1px solid var(--line); margin-bottom: 8px;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font: 500 13px/1 var(--font-body); color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; padding: 7px 11px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center;
+}
+.chip .n { font-family: var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.chip[aria-pressed="true"] .n { color: var(--bg); opacity: 0.85; }
+.chip:focus-visible, .search:focus-visible, .toggle input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.search {
+  flex: 1 1 220px; min-width: 0; font: 400 14px var(--font-body); color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+}
+.toggle { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--fg); cursor: pointer; }
+.toggle input { accent-color: var(--accent); width: 16px; height: 16px; }
+.shown { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+section { margin-top: 26px; }
+section h2 {
+  font-family: var(--font-display); font-weight: 600; font-size: 20px; margin: 0 0 2px; display: flex; gap: 10px; align-items: baseline;
+}
+section h2 .n { font-family: var(--font-mono); font-size: 13px; font-weight: 400; color: var(--muted); }
+.where { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+ul.jobs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+ul.jobs li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 11px 2px; border-bottom: 1px solid var(--line);
+}
+.title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.title a { color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--line); }
+.title a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13.5px; color: var(--muted); min-width: 0; }
+.meta .co { color: var(--fg); font-weight: 500; }
+.meta .loc { font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.tags { display: flex; gap: 6px; align-items: start; justify-content: end; flex-wrap: wrap; }
+.tag { font: 500 11.5px/1 var(--font-mono); padding: 4px 7px; border-radius: 4px; letter-spacing: 0.02em; white-space: nowrap; }
+.tag.senior { background: var(--warn-soft); color: var(--warn); }
+.tag.junior { background: var(--ok-soft); color: var(--ok); }
+.tag.src { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.empty { padding: 14px 2px; color: var(--muted); border-bottom: 1px solid var(--line); font-size: 14px; }
+footer { margin-top: 40px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; max-width: 70ch; }
+footer code { font-family: var(--font-mono); font-size: 12.5px; }
+@media print {
+  .bar, .next { display: none !important; }
+  body { background: #fff; color: #000; }
+  section { break-inside: auto; }
+  ul.jobs li { break-inside: avoid; }
+  .title a { color: #000; }
+}
+@media (max-width: 520px) {
+  .bar { position: static; }
+  ul.jobs li { grid-template-columns: minmax(0, 1fr); }
+  .tags { justify-content: start; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Daily job scan · updated 25 Dec 2026 at 11 AM</div>
+    <h1>12 dialysis technician jobs</h1>
+    <p class="lede">Private hospitals and dialysis centres in Kerala, Tamil Nadu, Bengaluru and the Gulf. Found by the scan on 25 Dec 2026. Each link was open when it was checked.</p>
+    <p class="next">Tap a job title to open the posting. A job marked <span class="tag src">job site</span> came from a job website: check it on the hospital's own website, or call the hospital, before applying.</p>
+  </header>
+
+  <div class="bar" role="region" aria-label="Filters">
+    <div class="chips" id="chips"></div>
+    <div class="controls">
+      <input class="search" id="q" type="search" placeholder="Filter by company or title" aria-label="Filter by company or title">
+      <label class="toggle" for="hideSenior"><input type="checkbox" id="hideSenior"> Hide senior roles</label>
+      <span class="shown" id="shown"></span>
+    </div>
+  </div>
+
+  <main id="list"></main>
+
+  <section id="leads-wrap" aria-labelledby="h-leads" >
+    <h2 id="h-leads">Check these yourself <span class="n">11</span></h2>
+    <p class="where">These came up in the search, but the job site blocked the automatic check, so some may already be closed. Open each one to see whether it is still taking applications.</p>
+    <ul class="jobs" id="leads"></ul>
+  </section>
+
+  <section id="scored-wrap" aria-labelledby="h-scored" hidden>
+    <h2 id="h-scored">Already scored <span class="n">0</span></h2>
+    <p class="where">From the Procesadas list. Full reports are in <code>reports/</code>.</p>
+    <ul class="jobs" id="scored"></ul>
+  </section>
+
+  <footer>
+    <div>Updated 25 Dec 2026. Job postings change quickly, so a link may close after this date.</div>
+  </footer>
+</div>
+
+<script>
+const JOBS = [{"t":"Dialysis Technician","c":"Thanal","u":"https://mytat.org/job-listing/dialysis-technician-541931","l":"","g":"unlisted","lv":"","s":"site","d":"2026-12-25"},{"t":"Dialysis Technician","c":"","u":"https://www.tnprivatejobs.tn.gov.in/candidate/Home/ca_jobfair_single/26010901335516053","l":"Madurai, Tamil Nadu","g":"tamilnadu","lv":"","s":"site","d":"2026-12-25"},{"t":"Dialysis Technician","c":"","u":"https://www.tnprivatejobs.tn.gov.in/candidate/Home/ca_jobfair_single/25120403124716435","l":"Tiruchirappalli, Tamil Nadu","g":"tamilnadu","lv":"","s":"site","d":"2026-12-25"},{"t":"Dialysis Technician","c":"","u":"https://tnprivatejobs.tn.gov.in/candidate/Home/ca_jobfair_single/20120707560116903","l":"Tamil Nadu","g":"tamilnadu","lv":"","s":"site","d":"2026-12-25"},{"t":"Dialysis Technician","c":"","u":"https://www.drlogy.com/jobs/chennai/dialysis-technician-6127","l":"Chennai, Tamil Nadu","g":"tamilnadu","lv":"","s":"site","d":"2026-12-25"},{"t":"Dialysis Technician","c":"Smita Memorial Hospital","u":"https://www.evaniosjobs.com/job-apply/2478202/dialysis-technician-job-in-thodupuzha","l":"Thodupuzha, Idukki, Kerala","g":"kerala","lv":"","s":"site","d":"2026-12-25"},{"t":"Dialysis Technician","c":"Future Groups","u":"https://www.placementindia.com/job-detail/dialysis-technician-in-future-groups-at-dubai-uae-1432129.htm","l":"Dubai, UAE","g":"gulf","lv":"","s":"site","d":"2026-12-25"},{"t":"Senior Dialysis Technician","c":"Aster Medcity","u":"https://mytat.org/job-listing/senior-dialysis-technician-351999","l":"Kochi, Kerala","g":"kerala","lv":"senior","s":"site","d":"2026-12-25"},{"t":"Junior Dialysis Technician - Nephrology","c":"Aster Medcity","u":"https://mytat.org/job-listing/junior-dialysis-technician-nephrology-352030","l":"Kochi, Kerala","g":"kerala","lv":"junior","s":"site","d":"2026-12-25"},{"t":"Dialysis Technician","c":"Manipal Hospitals","u":"https://mytat.org/job-listing/dialysis-technician-manipal-hospital-yeshwanthpur-351694","l":"Yeshwanthpur / Whitefield, Bengaluru","g":"bengaluru","lv":"","s":"site","d":"2026-12-25"},{"t":"Dialysis Technician","c":"","u":"https://www.medbiomate.com/job/dialysis-technician","l":"UAE","g":"gulf","lv":"","s":"site","d":"2026-12-25"},{"t":"Dialysis Technologist","c":"The Professionals","u":"https://www.placementindia.com/job-detail/dialysis-technologist-in-the-professionals-at-900113-1408313.htm","l":"Kuwait","g":"gulf","lv":"","s":"site","d":"2026-12-25"}];
+const SCORED = [];
+const LEADS = [{"t":"Dialysis Technician","c":"NMC Healthcare LLC","u":"https://www.naukrigulf.com/dialysis-technician-jobs-in-dubai-uae-in-nmc-healthcare-llc-2-to-4-years-n-cd-53376-jid-130326000376","l":"Dubai, UAE","site":"naukrigulf.com","agency":false},{"t":"Dialysis Technician","c":"DM Healthcare LLC","u":"https://www.naukrigulf.com/dialysis-technician-jobs-in-muscat-oman-in-dm-healthcare-llc-3-to-8-years-n-cd-256484-jid-240326000555","l":"Muscat, Oman","site":"naukrigulf.com","agency":false},{"t":"Dialysis Technician","c":"Badr Al Samaa Group of Hospitals","u":"https://www.naukrigulf.com/dialysis-technician-jobs-in-oman-in-badr-al-samaa-group-of-hospitals-2-to-10-years-n-cd-20010005-jid-080925500858","l":"Oman","site":"naukrigulf.com","agency":false},{"t":"Dialysis Technician","c":"Client of Tayseer Consultants","u":"https://www.naukrigulf.com/dialysis-technician-jobs-in-riyadh-saudi-arabia-in-client-of-tayseer-consultants-2-to-7-years-n-cd-10050492-jid-131025501262","l":"Riyadh, Saudi Arabia","site":"naukrigulf.com","agency":true},{"t":"Senior Dialysis Technician","c":"NMC Healthcare LLC","u":"https://www.naukrigulf.com/senior-dialysis-technician-jobs-in-sharjah-uae-in-nmc-healthcare-llc-2-to-7-years-n-cd-53376-jid-020226000075","l":"Sharjah, UAE","site":"naukrigulf.com","agency":false},{"t":"Dialysis Technologist","c":"American Hospital Dubai","u":"https://ae.jooble.org/jdp/-374334410163941253","l":"Dubai, UAE","site":"ae.jooble.org","agency":false},{"t":"Dialysis Technician","c":"Dr. Sulaiman Al Habib Medical Group","u":"https://jobxdubai.com/jobs/9b5e6c57-dialysis-technician","l":"Jeddah, Saudi Arabia","site":"jobxdubai.com","agency":false},{"t":"Technician - Dialysis","c":"Apollo Hospitals","u":"https://www.teamlease.com/jobs/technician-dialysis-jobs-in-chennai-apollo-hospitals-373389","l":"Chennai, Tamil Nadu","site":"teamlease.com","agency":false},{"t":"Dialysis Technician","c":"Dr Mehta's Hospitals","u":"https://mehtahospital.com/?p=20987","l":"Chennai, Tamil Nadu","site":"mehtahospital.com","agency":false},{"t":"Dialysis Technician","c":"NMC Healthcare","u":"https://jobs.y-axis.com/jobs/dialysis-technician-nmc-healthcare","l":"UAE","site":"jobs.y-axis.com","agency":true},{"t":"Dialysis Technician","c":"I Travel","u":"https://www.placementindia.com/job-detail/dialysis-technician-in-i-travel-at-dubai-uae-1436488.htm","l":"Dubai, UAE","site":"placementindia.com","agency":true}];
+const GROUPS = [
+  { id: 'kerala', name: 'Kerala', where: '', empty: 'Nothing open in Kerala in this scan.' },
+  { id: 'tamilnadu', name: 'Tamil Nadu', where: '', empty: 'Nothing open in Tamil Nadu in this scan.' },
+  { id: 'bengaluru', name: 'Bengaluru', where: '', empty: 'Nothing open in Bengaluru in this scan.' },
+  { id: 'gulf', name: 'Gulf', where: 'UAE, Saudi Arabia, Qatar, Kuwait, Oman, Bahrain', empty: 'Nothing open in the Gulf in this scan.' },
+  { id: 'unlisted', name: 'Location not listed', where: 'The listing did not say where. Open it to check.', empty: 'None.' },
+];
+let active = 'all';
+const el = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function renderChips() {
+  const counts = Object.fromEntries(GROUPS.map(g => [g.id, JOBS.filter(j => j.g === g.id).length]));
+  const items = [{ id: 'all', name: 'All', n: JOBS.length }, ...GROUPS.map(g => ({ id: g.id, name: g.name, n: counts[g.id] }))];
+  el('chips').innerHTML = items.map(i =>
+    `<button type="button" class="chip" id="chip-${i.id}" data-g="${i.id}" aria-pressed="${i.id === active}">${esc(i.name)} <span class="n">${i.n}</span></button>`).join('');
+  el('chips').querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { active = b.dataset.g; renderChips(); render(); }));
+}
+
+function render() {
+  const q = el('q').value.trim().toLowerCase();
+  const hideSenior = el('hideSenior').checked;
+  const match = j => (!hideSenior || j.lv !== 'senior') && (!q || (j.t + ' ' + j.c).toLowerCase().includes(q));
+  let shown = 0;
+  el('list').innerHTML = GROUPS.filter(g => active === 'all' || active === g.id).map(g => {
+    const all = JOBS.filter(j => j.g === g.id);
+    const rows = all.filter(match);
+    shown += rows.length;
+    if (active === 'all' && all.length && !rows.length) return '';
+    const body = rows.length ? rows.map(j => `
+      <li>
+        <div class="title"><a href="${esc(j.u)}" target="_blank" rel="noopener">${esc(j.t)}</a></div>
+        <div class="tags">${j.lv === 'senior' ? '<span class="tag senior">Senior</span>' : ''}${j.lv === 'junior' ? '<span class="tag junior">Junior</span>' : ''}<span class="tag src">${j.s === 'site' ? 'job site' : 'hospital site'}</span></div>
+        <div class="meta"><span class="co">${esc(j.c || 'Company not listed')}</span>${j.l ? `<span class="loc">${esc(j.l)}</span>` : ''}${j.d ? `<span>found ${esc(j.d)}</span>` : ''}</div>
+      </li>`).join('') : `<li class="empty">${esc(all.length ? 'No roles here match the filter.' : g.empty)}</li>`;
+    return `<section aria-labelledby="h-${g.id}">
+      <h2 id="h-${g.id}">${esc(g.name)} <span class="n">${rows.length}${rows.length !== all.length ? ' of ' + all.length : ''}</span></h2>
+      ${g.where ? `<p class="where">${esc(g.where)}</p>` : ''}
+      <ul class="jobs">${body}</ul>
+    </section>`;
+  }).join('');
+  el('shown').textContent = `${shown} of ${JOBS.length} shown`;
+}
+
+el('q').addEventListener('input', render);
+el('hideSenior').addEventListener('change', render);
+el('leads').innerHTML = LEADS.map(j => `
+  <li>
+    <div class="title"><a href="${esc(j.u)}" target="_blank" rel="noopener">${esc(j.t)}</a></div>
+    <div class="tags">${j.agency ? '<span class="tag senior">agency</span>' : ''}<span class="tag src">${esc(j.site)}</span></div>
+    <div class="meta"><span class="co">${esc(j.c)}</span>${j.l ? `<span class="loc">${esc(j.l)}</span>` : ''}</div>
+  </li>`).join('');
+el('scored').innerHTML = SCORED.length ? SCORED.map(s => `
+  <li>
+    <div class="title"><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a></div>
+    <div class="tags"><span class="tag src">${esc(s.score || 'no score')}</span></div>
+    <div class="meta"><span class="co">${esc(s.c)}</span><span class="loc">report ${esc(s.n)}</span></div>
+  </li>`).join('') : '<li class="empty">Nothing scored yet.</li>';
+renderChips();
+render();
+</script>
+</body>
+</html>
